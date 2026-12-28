@@ -49,6 +49,11 @@ public class TriliumSettingsActivity extends Activity {
     private String parentTitle = "";
     private String parentPath = "";
 
+    @Override protected void attachBaseContext(android.content.Context context) {
+        // the app's own language, as every other screen of it
+        super.attachBaseContext(com.foobnix.ui2.MyContextWrapper.wrap(context));
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTitle(R.string.trilium_settings_title);
@@ -58,6 +63,10 @@ public class TriliumSettingsActivity extends Activity {
         parentPath = config.parentPath;
 
         final LinearLayout box = TriliumQuoteDialog.column(this);
+        // The title is part of the page: no action bar to sit over it when the app runs edge to edge
+        final TextView title = TriliumQuoteDialog.label(this, getString(R.string.trilium_settings_title));
+        title.setTextAppearance(android.R.style.TextAppearance_Material_Title);
+        box.addView(title);
         box.addView(TriliumQuoteDialog.label(this, getString(R.string.trilium_server)));
         server = TriliumQuoteDialog.edit(this, "https://");
         server.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -137,6 +146,13 @@ public class TriliumSettingsActivity extends Activity {
             // Autofill would offer to keep the token in a password manager, synced off the device
             root.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         }
+        // Android 15+ lays the window under the status bar, the buttons and the keyboard:
+        // the page keeps clear of all three itself
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
+        });
         setContentView(root);
     }
 
