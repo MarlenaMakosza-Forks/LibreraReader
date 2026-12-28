@@ -957,6 +957,23 @@ public abstract class HorizontalModeController extends DocumentController {
     }
 
     @Override
+    public List<TextWord> getSelectedWords(final int[] page) {
+        final List<TextWord> words = PageImageState.get().getSelectedWords(currentPage);
+        if (words == null || words.isEmpty()) {
+            return null;
+        }
+        final int number = words.get(0).number;
+        final List<TextWord> first = new ArrayList<TextWord>();
+        for (TextWord w : new ArrayList<TextWord>(words)) {
+            if (w.number == number) {
+                first.add(w);
+            }
+        }
+        page[0] = docPageOf(currentPage, number);
+        return first;
+    }
+
+    @Override
     public int[] getSelectionPlace(final String text) {
         final List<TextWord> words = PageImageState.get().getSelectedWords(currentPage);
         if (words == null || words.isEmpty()) {

@@ -1913,6 +1913,16 @@ public class DragingDialogs {
                     showPopup(popupMenu);
                 });
 
+                // Read before the selection is cleared: a mark being edited is sent with its colour
+                view.findViewById(R.id.onAddToTrilium).setOnClickListener(v -> {
+                    final com.foobnix.trilium.TriliumQuoteDialog.Selection quote =
+                            com.foobnix.trilium.TriliumQuoteDialog.capture(controller,
+                                    edit != null ? edit.mark : null, editText.getText().toString());
+                    controller.clearSelectedText();
+                    closeDialog();
+                    com.foobnix.trilium.TriliumQuoteDialog.show(controller.getActivity(), controller, quote);
+                });
+
                 view.findViewById(R.id.onAddToBookmark).setOnClickListener(new OnClickListener() {
                     @Override public void onClick(View v) {
                         controller.clearSelectedText();

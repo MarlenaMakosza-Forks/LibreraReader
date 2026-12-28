@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TriliumNext quotes. Kept apart from strings.xml: this integration is translated to Polish only. -->
+<resources>
+    <string name="trilium_add">Add to Trilium</string>
+    <string name="trilium_settings_title" translatable="false">TriliumNext</string>
+    <string name="trilium_server">Server address (https://…)</string>
+    <string name="trilium_token">ETAPI token</string>
+    <string name="trilium_token_saved">A token is saved — leave empty to keep it</string>
+    <string name="trilium_ca">Trusted CA certificate (this integration only)</string>
+    <string name="trilium_ca_none">System certificate authorities only</string>
+    <string name="trilium_ca_load">Load CA file…</string>
+    <string name="trilium_ca_remove">Remove CA</string>
+    <string name="trilium_ca_bad">Not a certificate: %1$s</string>
+    <string name="trilium_test">Test connection</string>
+    <string name="trilium_testing">Checking…</string>
+    <string name="trilium_test_ok">Connected to Trilium %1$s</string>
+    <string name="trilium_test_parent_ok">Parent note: %1$s</string>
+    <string name="trilium_test_parent_missing">Parent note %1$s does not exist</string>
+    <string name="trilium_test_no_parent">Choose a parent note</string>
+    <string name="trilium_err_auth">Token refused</string>
+    <string name="trilium_err_tls">Certificate not trusted — load the server\'s CA</string>
+    <string name="trilium_err_offline">No answer from the server</string>
+    <string name="trilium_parent">Parent note</string>
+    <string name="trilium_parent_none">Not chosen</string>
+    <string name="trilium_parent_choose">Search…</string>
+    <string name="trilium_parent_id_hint">…or paste a note ID</string>
+    <string name="trilium_parent_use_id">Use ID</string>
+    <string name="trilium_root_warning">The root note is not recommended: choose a note of its own</string>
+    <string name="trilium_search_hint">Note title</string>
+    <string name="trilium_search">Search</string>
+    <string name="trilium_nothing_found">Nothing found</string>
+    <string name="trilium_categories">Book categories (one per line)</string>
+    <string name="trilium_meanings">Colour meanings (empty = no label)</string>
+    <string name="trilium_queue">Queue</string>
+    <string name="trilium_queue_empty">Nothing waiting</string>
+    <string name="trilium_retry">Retry</string>
+    <string name="trilium_resolve">Choose the category note</string>
+    <string name="trilium_save">Save</string>
+    <string name="trilium_saved_settings">Settings saved</string>
+    <string name="trilium_comment_hint">Your thought (optional)</string>
+    <string name="trilium_meaning">Quote category</string>
+    <string name="trilium_no_label">No label</string>
+    <string name="trilium_target">Saved to</string>
+    <string name="trilium_change">Change</string>
+    <string name="trilium_settings">Settings</string>
+    <string name="trilium_queued">Queued for Trilium</string>
+    <string name="trilium_exists_saved">Already saved in Trilium. A different thought is added beside it.</string>
+    <string name="trilium_exists_queued">Already waiting in the queue. A different thought is added beside it.</string>
+    <string name="trilium_not_configured">Set up TriliumNext first</string>
+    <string name="trilium_book">Book in Trilium</string>
+    <string name="trilium_book_title">Title</string>
+    <string name="trilium_book_author">Author</string>
+    <string name="trilium_book_category">Book category</string>
+    <string name="trilium_no_category">No category (directly under the parent note)</string>
+    <string name="trilium_new_category">New category…</string>
+    <string name="trilium_book_hint">Asked once per book. Changing the title here does not rename a note already in Trilium.</string>
+    <string name="trilium_move_title">Move the book?</string>
+    <string name="trilium_move_msg">„%1$s” moves from „%2$s” to „%3$s” with its chapters and quotes (%4$d). Clones elsewhere stay where they are.</string>
+    <string name="trilium_move">Move</string>
+    <string name="trilium_stop_config">Not configured</string>
+    <string name="trilium_preparing">Reading the selection…</string>
+    <string name="trilium_no_selection">Nothing selected</string>
+    <string name="trilium_choose_candidate">Several notes are called „%1$s” — which one?</string>
+    <plurals name="trilium_saved_n">
+        <item quantity="one">Saved in Trilium: %d</item>
+        <item quantity="other">Saved in Trilium: %d</item>
+    </plurals>
+    <plurals name="trilium_queued_n">
+        <item quantity="one">%d waiting</item>
+        <item quantity="other">%d waiting</item>
+    </plurals>
+</resources>

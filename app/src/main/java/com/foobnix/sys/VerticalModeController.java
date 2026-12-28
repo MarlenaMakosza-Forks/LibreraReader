@@ -189,6 +189,20 @@ public class VerticalModeController extends DocumentController {
     }
 
     @Override
+    public List<TextWord> getSelectedWords(final int[] pageOut) {
+        final int first = ctr.getDocumentController().getFirstVisiblePage();
+        final int last = ctr.getDocumentController().getLastVisiblePage();
+        for (int i = first; i < last + 1; i++) {
+            final Page page = ctr.getDocumentModel().getPageByDocIndex(i);
+            if (page != null && page.selectedText != null && !page.selectedText.isEmpty()) {
+                pageOut[0] = i;
+                return new ArrayList<TextWord>(page.selectedText);
+            }
+        }
+        return null;
+    }
+
+    @Override
     public int[] getSelectionPlace(final String text) {
         final int first = ctr.getDocumentController().getFirstVisiblePage();
         final int last = ctr.getDocumentController().getLastVisiblePage();

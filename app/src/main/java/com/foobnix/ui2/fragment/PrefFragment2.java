@@ -362,6 +362,9 @@ public class PrefFragment2 extends UIFragment {
         inflate = inflater.inflate(R.layout.fragment_preferences, container, false);
         markAppBoxes(inflate);
 
+        inflate.findViewById(R.id.triliumSettings).setOnClickListener(
+                v -> startActivity(new android.content.Intent(getActivity(), com.foobnix.trilium.TriliumSettingsActivity.class)));
+
         singIn = inflate.findViewById(R.id.signIn);
         syncInfo = inflate.findViewById(R.id.syncInfo);
         syncInfo2 = inflate.findViewById(R.id.syncInfo2);

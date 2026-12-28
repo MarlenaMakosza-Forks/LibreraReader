@@ -187,6 +187,27 @@ android {
             ]
             versionNameSuffix = '-webview'
         }
+        // Local test build of the TriliumNext integration: the F-Droid flavour under an ID of its
+        // own, so it installs beside a real Librera and never reads or writes that one's data.
+        // Debug builds only; it has no release signing of its own.
+        fdroidTrilium {
+            minSdk = libs.versions.minSdk.get().toInteger()
+            dimension = "version"
+            applicationId = "com.foobnix.pdf.trilium.dev"
+            manifestPlaceholders = [
+                    appName      : "Librera Trilium Dev",
+                    appIcon      : "@mipmap/icon_pdf_pro",
+                    appRoundIcon : "@mipmap/icon_pdf_pro",
+                    appWebClientId: "",
+                    appGdriveKey : "",
+                    admobAppId   : "",
+                    admobBannerId: "",
+                    admobFullId  : "",
+                    admobRewardId  : "",
+                    appSafeMode  : "true"
+            ]
+            versionNameSuffix = '-trilium-dev'
+        }
         librera {
             dimension = "version"
             applicationId = "com.foobnix.pdf.reader"
@@ -332,6 +353,13 @@ android {
             jniLibs.srcDirs += 'src/noMupdf/jniLibs'
             manifest.srcFile 'src/pro/AndroidManifest.xml'
         }
+        // The F-Droid flavour's sources, but its own LibreraBuildConfig (src/fdroidTrilium/java)
+        fdroidTrilium {
+            java.srcDirs += 'src/noGms/java'
+            manifest.srcFile 'src/fdroid/AndroidManifest.xml'
+            res.srcDirs += 'src/fdroid/res'
+            assets.srcDirs = ['src/fdroid/assets', 'src/fdroid/assets/']
+        }
         // The "Sign in with Google" sheet needs Credential Manager and Google's own credential
         // type, both of them :libDepPro's. The flavours built without that module take the
         // stand-in for it that sits with the other ones in src/noGms/java.
@@ -369,6 +397,7 @@ dependencies {
     fdroidImplementation project(':libPro')
     proWImplementation project(':libPro')
     fdroidWImplementation project(':libPro')
+    fdroidTriliumImplementation project(':libPro')
 
     //implementation project(":shared")
 
@@ -482,6 +511,13 @@ androidComponents {
                 output.outputFileName.set("Librera ${flavor}-${versionNumber}${suffix}-uni.apk")
             }
         }
+    }
+}
+
+// The Trilium test build carries no Firebase and needs no google-services.json
+tasks.configureEach { task ->
+    if (task.name.startsWith("processFdroidTrilium") && task.name.endsWith("GoogleServices")) {
+        task.enabled = false
     }
 }
 

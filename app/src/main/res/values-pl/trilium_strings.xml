@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trilium_add">Dodaj do Trilium</string>
+    <string name="trilium_server">Adres serwera (https://…)</string>
+    <string name="trilium_token">Token ETAPI</string>
+    <string name="trilium_token_saved">Token jest zapisany — zostaw puste, by go nie zmieniać</string>
+    <string name="trilium_ca">Zaufany certyfikat CA (tylko dla tej integracji)</string>
+    <string name="trilium_ca_none">Tylko systemowe urzędy certyfikacji</string>
+    <string name="trilium_ca_load">Wczytaj plik CA…</string>
+    <string name="trilium_ca_remove">Usuń CA</string>
+    <string name="trilium_ca_bad">To nie jest certyfikat: %1$s</string>
+    <string name="trilium_test">Test połączenia</string>
+    <string name="trilium_testing">Sprawdzam…</string>
+    <string name="trilium_test_ok">Połączono z Trilium %1$s</string>
+    <string name="trilium_test_parent_ok">Notatka matka: %1$s</string>
+    <string name="trilium_test_parent_missing">Notatka matka %1$s nie istnieje</string>
+    <string name="trilium_test_no_parent">Wybierz notatkę matkę</string>
+    <string name="trilium_err_auth">Token odrzucony</string>
+    <string name="trilium_err_tls">Certyfikat nie jest zaufany — wczytaj CA serwera</string>
+    <string name="trilium_err_offline">Brak odpowiedzi serwera</string>
+    <string name="trilium_parent">Notatka matka</string>
+    <string name="trilium_parent_none">Nie wybrano</string>
+    <string name="trilium_parent_choose">Wyszukaj…</string>
+    <string name="trilium_parent_id_hint">…lub wklej ID notatki</string>
+    <string name="trilium_parent_use_id">Użyj ID</string>
+    <string name="trilium_root_warning">Korzeń nie jest zalecany: wybierz osobną notatkę</string>
+    <string name="trilium_search_hint">Tytuł notatki</string>
+    <string name="trilium_search">Szukaj</string>
+    <string name="trilium_nothing_found">Nic nie znaleziono</string>
+    <string name="trilium_categories">Kategorie książek (jedna w wierszu)</string>
+    <string name="trilium_meanings">Znaczenie kolorów (puste = bez etykiety)</string>
+    <string name="trilium_queue">Kolejka</string>
+    <string name="trilium_queue_empty">Nic nie czeka</string>
+    <string name="trilium_retry">Ponów</string>
+    <string name="trilium_resolve">Wybierz notatkę kategorii</string>
+    <string name="trilium_save">Zapisz</string>
+    <string name="trilium_saved_settings">Zapisano ustawienia</string>
+    <string name="trilium_comment_hint">Twoja myśl (opcjonalnie)</string>
+    <string name="trilium_meaning">Kategoria cytatu</string>
+    <string name="trilium_no_label">Bez etykiety</string>
+    <string name="trilium_target">Miejsce zapisu</string>
+    <string name="trilium_change">Zmień</string>
+    <string name="trilium_settings">Ustawienia</string>
+    <string name="trilium_queued">W kolejce do Trilium</string>
+    <string name="trilium_exists_saved">Ten fragment jest już zapisany w Trilium. Inny komentarz zostanie dodany obok.</string>
+    <string name="trilium_exists_queued">Ten fragment już czeka w kolejce. Inny komentarz zostanie dodany obok.</string>
+    <string name="trilium_not_configured">Najpierw skonfiguruj TriliumNext</string>
+    <string name="trilium_book">Książka w Trilium</string>
+    <string name="trilium_book_title">Tytuł</string>
+    <string name="trilium_book_author">Autor</string>
+    <string name="trilium_book_category">Kategoria książki</string>
+    <string name="trilium_no_category">Bez kategorii (bezpośrednio pod matką)</string>
+    <string name="trilium_new_category">Nowa kategoria…</string>
+    <string name="trilium_book_hint">Pytamy raz na książkę. Zmiana tytułu tutaj nie zmienia nazwy notatki istniejącej już w Trilium.</string>
+    <string name="trilium_move_title">Przenieść książkę?</string>
+    <string name="trilium_move_msg">„%1$s” zostanie przeniesiona z „%2$s” do „%3$s” razem z rozdziałami i cytatami (%4$d). Klony w innych miejscach zostaną.</string>
+    <string name="trilium_move">Przenieś</string>
+    <string name="trilium_stop_config">Brak konfiguracji</string>
+    <string name="trilium_preparing">Odczytuję zaznaczenie…</string>
+    <string name="trilium_no_selection">Nic nie zaznaczono</string>
+    <string name="trilium_choose_candidate">Kilka notatek nazywa się „%1$s” — którą wybrać?</string>
+    <plurals name="trilium_saved_n">
+        <item quantity="one">Zapisano w Trilium: %d</item>
+        <item quantity="few">Zapisano w Trilium: %d</item>
+        <item quantity="many">Zapisano w Trilium: %d</item>
+        <item quantity="other">Zapisano w Trilium: %d</item>
+    </plurals>
+    <plurals name="trilium_queued_n">
+        <item quantity="one">W kolejce: %d</item>
+        <item quantity="few">W kolejce: %d</item>
+        <item quantity="many">W kolejce: %d</item>
+        <item quantity="other">W kolejce: %d</item>
+    </plurals>
+</resources>

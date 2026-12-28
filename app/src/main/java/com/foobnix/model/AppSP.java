@@ -13,6 +13,11 @@ import java.io.File;
 
 public class AppSP {
 
+    // Before the instance: its constructor reads it
+    /** The Librera folder on shared storage; the Trilium test build has one of its own. */
+    public static final String ROOT_FOLDER =
+            "fdroidTrilium".equals(com.foobnix.LibreraBuildConfig.FLAVOR) ? "LibreraTriliumDev" : "Librera";
+
     private static AppSP instance = new AppSP();
     public String lastBookPath;
 
@@ -75,7 +80,7 @@ public class AppSP {
         return new File(c.getExternalFilesDir(null), "Demo").toString();
     }
     public String getRootDir(){
-        return new File(Environment.getExternalStorageDirectory(), "Librera").toString();
+        return new File(Environment.getExternalStorageDirectory(), ROOT_FOLDER).toString();
     }
     public File getTempDownloadBooks(Context c){
         return new File(c.getExternalFilesDir(null), "TempDownloads");

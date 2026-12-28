@@ -1719,6 +1719,33 @@
             </LinearLayout>
 
             <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_search_second"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        style="@style/textSectionTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/trilium_settings_title" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/triliumSettings"
+                    style="@style/textLink"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="4dip"
+                    android:text="@string/trilium_settings" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/sectionSync"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

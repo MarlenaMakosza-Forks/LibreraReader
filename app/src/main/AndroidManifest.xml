@@ -112,6 +112,13 @@
         </provider>
 
         <activity
+            android:name="com.foobnix.trilium.TriliumSettingsActivity"
+            android:exported="false"
+            android:label="TriliumNext"
+            android:theme="@android:style/Theme.Material.Light.DarkActionBar"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name="com.foobnix.zipmanager.SendReceiveActivity"
             android:exported="true"
             android:launchMode="singleTask">

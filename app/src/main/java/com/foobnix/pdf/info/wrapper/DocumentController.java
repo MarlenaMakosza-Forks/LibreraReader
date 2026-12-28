@@ -1410,6 +1410,14 @@ public abstract class DocumentController {
         return null;
     }
 
+    /**
+     * The selected words on the page the selection starts on, each normalized to the page, with
+     * that page, 0-based, in page[0]; null with nothing selected. What a mark would be made of.
+     */
+    public List<org.ebookdroid.droids.mupdf.codec.TextWord> getSelectedWords(final int[] page) {
+        return null;
+    }
+
     /** Draws the pages on screen again, as they are. */
     public void redrawPage() {
     }

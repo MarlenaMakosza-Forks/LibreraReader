@@ -1,0 +1,7 @@
+package com.foobnix;
+
+public class LibreraBuildConfig {
+    public static final String FLAVOR = "fdroidTrilium";
+
+    public static final boolean DEBUG = true;
+}
