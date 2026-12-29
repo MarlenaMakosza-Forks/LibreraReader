@@ -1,5 +1,6 @@
 package com.foobnix.desktop;
 
+import com.foobnix.drive.webdav.DeskWebDav;
 import com.foobnix.trilium.DeskQuote;
 import com.foobnix.trilium.DeskQuoteDialog;
 import com.foobnix.trilium.DeskSettingsDialog;
@@ -83,6 +84,7 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
     private final JLabel searchCount = new JLabel();
     private final JLabel status = new JLabel(" ");
     private final JLabel trilium = new JLabel(" ");
+    private final JLabel syncStatus = new JLabel(" ");
     private final Timer savePosition;
     private final AtomicInteger searchRun = new AtomicInteger();
     private ReaderView view;
@@ -117,7 +119,7 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
                 return c;
             }
         });
-        bookmarks.setCellRenderer(textRenderer(b -> "<b>" + Ui.html(S.t("page_n", b.optInt("page") + 1)) + "</b> " + Ui.html(b.optString("label"))));
+        bookmarks.setCellRenderer(textRenderer(b -> "<b>" + Ui.html(S.t("page_n", (view == null ? 0 : view.bookmarkPage(b)) + 1)) + "</b> " + Ui.html(b.optString("text"))));
         marks.setCellRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
                 final JSONObject m = (JSONObject) v;
@@ -181,7 +183,28 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         final JPanel statusBar = new JPanel(new BorderLayout());
         statusBar.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
         statusBar.add(status, BorderLayout.WEST);
-        statusBar.add(trilium, BorderLayout.EAST);
+        final JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
+        right.setOpaque(false);
+        right.add(syncStatus);
+        right.add(trilium);
+        statusBar.add(right, BorderLayout.EAST);
+        syncStatus.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        syncStatus.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                SyncDialog.show(MainWindow.this);
+                showSync();
+            }
+        });
+        DeskWebDav.listen(changed -> SwingUtilities.invokeLater(() -> {
+            showSync();
+            if (changed && view != null) {
+                view.reloadMarks(); // the other devices' marks and bookmarks, just arrived
+            }
+            if (changed) {
+                library.rescan();
+            }
+        }));
+        showSync();
         trilium.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         trilium.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -302,6 +325,21 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         }
         look.add(lang);
         bar.add(look);
+
+        final JMenu sync = new JMenu(S.t("sync"));
+        sync.add(item(S.t("sync_account") + "…", null, () -> {
+            SyncDialog.show(this);
+            showSync();
+        }));
+        sync.add(item(S.t("sync_now"), "F5", () -> {
+            if (DeskWebDav.isConfigured()) {
+                savePosition();
+                DeskWebDav.syncNow();
+            } else {
+                SyncDialog.show(this);
+            }
+        }));
+        bar.add(sync);
 
         final JMenu tri = new JMenu("TriliumNext");
         tri.add(item(S.t("trilium_settings") + "…", null, () -> {
@@ -471,6 +509,13 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         closeBook();
         final JSONObject state = Library.state(doc.file);
         view = new ReaderView(doc, state, nightPages(), this);
+        // read further on another device since it was closed here: open there, as the phone does
+        final JSONObject newest = LibreraFolder.get().newestProgress(doc.file);
+        final JSONObject pos = state.optJSONObject("pos");
+        if (newest != null && !newest.optBoolean("_own") && newest.optLong("t") > (pos == null ? 0 : pos.optLong("time"))) {
+            view.startAt(newest);
+            Ui.toast(this, S.t("sync_position_from", newest.optString("_device").replaceFirst("^device\\.", "")));
+        }
         scroll.setViewportView(view);
         cards.show(center, "reader");
         setTitle(titleOf(doc) + " — Librera Desktop Dev");
@@ -517,8 +562,15 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
             return;
         }
         final JSONObject pos = view.position();
+        final JSONObject old = view.state.optJSONObject("pos");
+        final boolean moved = old == null || old.optInt("page") != pos.optInt("page")
+                || Math.abs(old.optDouble("frac") - pos.optDouble("frac")) > 0.001;
+        pos.put("time", moved || old == null ? System.currentTimeMillis() : old.optLong("time"));
         view.state.put("pos", pos);
         Library.saveState(view.doc.file, view.state);
+        if (moved) {
+            view.writeProgress(); // the other devices' "where was I"
+        }
         Library.touch(view.doc.file, titleOf(view.doc), view.doc.meta("info:Author"), view.percent());
     }
 
@@ -535,6 +587,8 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         }
         Library.saveSettings(settings);
         dispose();
+        // what was read here reaches the phone even when the window is closed right away
+        DeskWebDav.syncBeforeQuit(20);
         System.exit(0);
     }
 
@@ -588,9 +642,8 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         if (view == null) {
             return;
         }
-        final JSONArray b = view.state.optJSONArray("bookmarks");
-        for (int i = 0; b != null && i < b.length(); i++) {
-            bookmarkModel.addElement(b.optJSONObject(i));
+        for (JSONObject b : view.bookmarks()) {
+            bookmarkModel.addElement(b);
         }
         for (JSONObject m : view.marks()) {
             markModel.addElement(m);
@@ -629,7 +682,7 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
                 view.goToPage(t.page - 1);
             }
         } else if (l == bookmarks) {
-            view.goTo(bookmarkModel.get(i));
+            view.goToBookmark(bookmarkModel.get(i));
         } else if (l == marks) {
             view.showMark(markModel.get(i));
         } else if (l == hitList) {
@@ -645,10 +698,7 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
             return;
         }
         if (l == bookmarks) {
-            view.state.getJSONArray("bookmarks").remove(i);
-            Library.saveState(view.doc.file, view.state);
-            marksChanged();
-            view.repaint();
+            view.deleteBookmark(bookmarkModel.get(i));
         } else if (l == marks) {
             view.deleteMark(markModel.get(i));
         }
@@ -790,6 +840,11 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
         final int page = view.currentPage() + 1, pages = view.doc.pageCount();
         final String size = view.doc.reflowable ? " · " + S.t("font_size", Math.round(view.em())) : " · " + Math.round(view.zoom() * 100) + "%";
         status.setText(S.t("page_of", page, pages) + " · " + Math.round(view.percent() * 100) + "%" + size);
+    }
+
+    private void showSync() {
+        final String s = DeskWebDav.status();
+        syncStatus.setText(DeskWebDav.isConfigured() ? S.t("sync") + ": " + (s.isEmpty() ? "…" : s) : "");
     }
 
     private void showTrilium() {

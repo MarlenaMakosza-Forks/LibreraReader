@@ -10,7 +10,7 @@ import androidx.work.WorkerParameters;
 import com.foobnix.android.utils.LOG;
 import com.foobnix.drive.GFile;
 import com.foobnix.drive.webdav.WebDavAccount;
-import com.foobnix.drive.webdav.WebDavSync;
+import com.foobnix.drive.webdav.WebDavSyncApp;
 import com.foobnix.model.AppProfile;
 import com.foobnix.model.AppSP;
 import com.foobnix.model.Tags2;
@@ -44,7 +44,7 @@ public class SynctornizatoinWorker extends MessageWorker{
                 AppSP.get().syncTimeStatus = MessageSync.STATE_VISIBLE;
                 EventBus.getDefault().post(new MessageSync(MessageSync.STATE_VISIBLE));
                 if (WebDavAccount.isActive(getApplicationContext())) {
-                    WebDavSync.syncAll(getApplicationContext());
+                    WebDavSyncApp.syncAll(getApplicationContext());
                 } else {
                     GFile.sycnronizeAll(getApplicationContext());
                 }

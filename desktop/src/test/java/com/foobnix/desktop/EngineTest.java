@@ -104,6 +104,72 @@ public class EngineTest {
         }
     }
 
+    /** pt as libmupdf_librera makes it, and the page found by it after the book is laid out anew. */
+    @Test public void pageTextFindsThePageAfterRelayout() throws Exception {
+        assertEquals("Ala ma", BookDoc.bookmarkText("  Ala\n ma   kota", 8)); // a word cut at the limit is dropped
+        assertEquals("Ala ma kota", BookDoc.bookmarkText("  Ala\n ma   kota", 128));
+        try (BookDoc doc = BookDoc.open(new File(dir, "Librera Desktop – książka testowa.epub"))) {
+            doc.layout(400, 600, 12);
+            final int page = 7;
+            final String pt = doc.bookmarkText(page);
+            assertTrue(pt, pt.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 128 && pt.length() > 20);
+            final float p = (page + 1f) / doc.pageCount();
+            final String firstWords = PageText.stripped(pt);
+
+            doc.layout(600, 500, 16);
+            final int estimate = LibreraFolder.pageOf(p, doc.pageCount());
+            final int found = doc.findBookmarkPage(estimate + 1, pt, null, 10) - 1;
+            assertTrue("found " + found, found >= 0);
+            final StringBuilder there = new StringBuilder();
+            for (int q = found; q <= Math.min(found + 1, doc.pageCount() - 1); q++) {
+                there.append(PageText.stripped(PageText.textOf(doc.text(q).words)));
+            }
+            assertTrue("the page found holds the text the other layout had", there.toString()
+                    .contains(firstWords.substring(0, Math.min(40, firstWords.length()))));
+        }
+    }
+
+    /** A mark the phone made (MuPDF engine: text, percentage and page text) is found on its words here. */
+    @Test public void phoneMarkIsFoundInAnotherLayout() throws Exception {
+        try (BookDoc doc = BookDoc.open(new File(dir, "Librera Desktop – książka testowa.epub"))) {
+            doc.layout(380, 560, 13); // the phone's layout
+            int page = -1, at = -1;
+            for (int p = 0; p < doc.pageCount() && at < 0; p++) {
+                at = find(doc.text(p), "3.5");
+                page = p;
+            }
+            final PageText pt = doc.text(page);
+            final int[] block = pt.blockOf(at);
+            final String text = PageText.textOf(pt.range(block[0], block[1]));
+            final org.json.JSONObject mark = new org.json.JSONObject();
+            mark.put("path", "internal-storage:/Books/" + doc.file.getName());
+            mark.put("t", 5);
+            mark.put("text", text);
+            mark.put("p", (page + 1f) / doc.pageCount());
+            mark.put("pt", doc.bookmarkText(page));
+
+            doc.layout(700, 500, 18); // the desktop's
+            final ReaderView view = new ReaderView(doc, new org.json.JSONObject(), false, new ReaderView.Listener() {
+                @Override public void positionChanged() {
+                }
+
+                @Override public void marksChanged() {
+                }
+
+                @Override public void addToTrilium(com.foobnix.trilium.DeskQuote.Selection s) {
+                }
+
+                @Override public void searchFor(String text) {
+                }
+            });
+            view.resolve(mark);
+            assertTrue(mark.toString(), mark.optInt("from", -1) >= 0);
+            final int there = doc.pageOf(mark.optInt("chapter"), mark.optInt("from"));
+            final int[] w = doc.text(there).wordsIn(mark.optInt("from"), mark.optInt("to"));
+            assertTrue(PageText.textOf(doc.text(there).range(w[0], w[1])).startsWith("Akapit 3.5"));
+        }
+    }
+
     @Test public void outlineAndSearch() throws Exception {
         try (BookDoc doc = BookDoc.open(new File(dir, "Librera Desktop – książka testowa.pdf"))) {
             final List<BookDoc.TocItem> toc = doc.outline();

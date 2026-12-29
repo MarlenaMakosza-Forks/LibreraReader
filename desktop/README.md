@@ -55,6 +55,23 @@ desktop/scripts/uninstall-dev.sh               # program, menu, ikona; dane i to
 desktop/scripts/uninstall-dev.sh --purge-data  # także dane, ustawienia i token (niewysłana kolejka przepada)
 ```
 
+## Synchronizacja z telefonem (WebDAV / Nextcloud)
+
+Ten sam mechanizm co na telefonie: `WebDavSync` i `WebDavClient` z `app/` (wspólny kod) synchronizują lokalną kopię folderu
+`Librera` (`~/.local/share/librera-desktop-dev/Librera`) z folderem `Librera` na serwerze. Komputer zapisuje swoje pliki
+w formacie telefonu, w `profile.<profil>/device.<nazwa komputera>/`:
+
+- `app-Progress.json`: pozycja (`p` = strona/strony, `pt` = tekst strony jak w `getBookmarkText`). Przy otwarciu wygrywa
+  najnowsza pozycja ze wszystkich urządzeń, a strona jest doprecyzowywana po `pt` (±10 stron) jak na telefonie.
+- `app-Bookmarks.json`, `app-Annotations.json`: zakładki i podświetlenia, suma ze wszystkich urządzeń; usunięcie usuwa
+  wszędzie. Podświetlenia EPUB z PC mają `pt` i tekst, bez CFI, bo telefon z silnikiem MuPDF CFI nie rysuje.
+- `Librera/Books`: książki z telefonu pojawiają się w „Wszystkie książki”.
+
+Telefon nie potrzebuje nowej wersji. Konfiguracja: menu Synchronizacja › Konto WebDAV / Nextcloud: ten sam serwer,
+użytkownik, hasło aplikacji (KWallet) i profil Librery co na telefonie. Synchronizacja rusza przy starcie,
+~20 s po zmianie, co 10 min, przy F5 i przy zamykaniu okna. Log: `~/.local/share/librera-desktop-dev/webdav.log`.
+
 ## Czego brakuje względem Androida
 
-Synchronizacja WebDAV/Nextcloud (postęp, zakładki, podświetlenia), TTS, słowniki, tryb dwustronicowy, formaty poza obsługiwanymi przez MuPDF (np. DjVu), widok przypinania do kolekcji i tagi.
+TTS, słowniki, tryb dwustronicowy, formaty poza obsługiwanymi przez MuPDF (np. DjVu), kolekcje i tagi, logowanie do
+Nextclouda przez przeglądarkę (na PC: hasło aplikacji), synchronizacja przez Google Drive.

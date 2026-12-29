@@ -32,7 +32,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -134,6 +133,7 @@ public final class ReaderView extends JComponent {
         addMouseWheelListener(mouse);
         keys();
         getAccessibleContext().setAccessibleName(doc.file.getName());
+        reloadMarks();
     }
 
     @Override public javax.accessibility.AccessibleContext getAccessibleContext() {
@@ -252,6 +252,7 @@ public final class ReaderView extends JComponent {
         for (int i = 0; i < n; i++) {
             pageX[i] = (width - pageW[i]) / 2;
         }
+        final boolean first = generation < 0;
         if (generation != doc.generation()) {
             synchronized (texts) {
                 texts.clear();
@@ -269,11 +270,21 @@ public final class ReaderView extends JComponent {
         if (viewport() != null) {
             viewport().setViewSize(getPreferredSize());
         }
-        if (keep != null) {
+        if (first && remote != null) {
+            goToRemote(remote);
+        } else if (keep != null) {
             goTo(keep);
         }
+        resolveInBackground();
         repaint();
         listener.positionChanged();
+    }
+
+    private JSONObject remote;
+
+    /** Open at this other device's place instead of the one kept here (it is newer). */
+    public void startAt(final JSONObject rec) {
+        remote = rec;
     }
 
     public boolean isLaidOut() {
@@ -544,21 +555,162 @@ public final class ReaderView extends JComponent {
         }
     }
 
-    // ---- marks ----
+    // ---- marks and bookmarks: the Librera folder's, the phone's format (LibreraFolder) ----
+
+    private final LibreraFolder folder = LibreraFolder.get();
+    private List<JSONObject> marks = new ArrayList<JSONObject>();
+    private List<JSONObject> bookmarks = new ArrayList<JSONObject>();
+
+    /** Reads the marks and bookmarks of every device again (at opening, after a sync). */
+    public void reloadMarks() {
+        migrateOld();
+        marks = folder.records(LibreraFolder.ANNOTATIONS, doc.file);
+        bookmarks = folder.records(LibreraFolder.BOOKMARKS, doc.file);
+        bookmarkPages.clear();
+        if (activeMark != null) {
+            activeMark = null;
+            hideBar();
+        }
+        listener.marksChanged();
+        resolveInBackground();
+        repaint();
+    }
+
+    /** Marks and bookmarks an earlier desktop build kept in the book's own state, moved to the folder once. */
+    private void migrateOld() {
+        final JSONArray old = state.optJSONArray("marks"), oldB = state.optJSONArray("bookmarks");
+        if ((old == null || old.length() == 0) && (oldB == null || oldB.length() == 0)) {
+            return;
+        }
+        long t = System.currentTimeMillis();
+        for (int i = 0; old != null && i < old.length(); i++) {
+            final JSONObject m = old.getJSONObject(i);
+            m.put("t", m.optLong("time", t++));
+            m.put("path", doc.file.getAbsolutePath());
+            m.put("type", 0);
+            m.put("p", (m.optInt("page") + 1f) / Math.max(1, doc.pageCount()));
+            m.remove("id");
+            folder.put(LibreraFolder.ANNOTATIONS, m);
+        }
+        for (int i = 0; oldB != null && i < oldB.length(); i++) {
+            final JSONObject b = oldB.getJSONObject(i);
+            b.put("t", b.optLong("time", t++));
+            b.put("path", doc.file.getAbsolutePath());
+            b.put("text", b.optString("label"));
+            b.put("p", b.optDouble("percent", 0));
+            b.put("isF", false);
+            b.remove("id");
+            folder.put(LibreraFolder.BOOKMARKS, b);
+        }
+        state.remove("marks");
+        state.remove("bookmarks");
+        Library.saveState(doc.file, state);
+    }
 
     public List<JSONObject> marks() {
-        final List<JSONObject> out = new ArrayList<JSONObject>();
-        final JSONArray a = state.optJSONArray("marks");
-        for (int i = 0; a != null && i < a.length(); i++) {
-            out.add(a.optJSONObject(i));
+        return marks;
+    }
+
+    public List<JSONObject> bookmarks() {
+        return bookmarks;
+    }
+
+    /**
+     * An EPUB mark's words in the chapter (chapter, from, to). The desktop's own marks carry them;
+     * a phone's mark is found as the phone finds it - the page its CFI's chapter or its page text
+     * points to, then its words there - in the background, after each layout.
+     */
+    private boolean resolved(final JSONObject m) {
+        return m.has("chapter") && m.has("from") && m.optInt("from", -1) >= 0;
+    }
+
+    private void resolveInBackground() {
+        if (!doc.reflowable) {
+            return;
         }
-        return out;
+        final List<JSONObject> todo = new ArrayList<JSONObject>();
+        for (JSONObject m : marks) {
+            if (!resolved(m)) {
+                todo.add(m);
+            }
+        }
+        if (todo.isEmpty() || !isLaidOut()) {
+            return;
+        }
+        loader.submit(() -> {
+            for (JSONObject m : todo) {
+                resolve(m);
+            }
+            SwingUtilities.invokeLater(this::repaint);
+        });
+    }
+
+    /** Finds a phone's EPUB mark in this layout; the anchor it gets stays in memory only. */
+    void resolve(final JSONObject m) {
+        final String needle = PageText.stripped(m.optString("text"));
+        if (needle.isEmpty() || doc.pageCount() == 0) {
+            return;
+        }
+        final List<Integer> pages = new ArrayList<Integer>();
+        final String cfi = m.optString("cfi");
+        final java.util.regex.Matcher spine = java.util.regex.Pattern.compile("^epubcfi\\(/6/(\\d+)").matcher(cfi);
+        try {
+            if (spine.find()) {
+                // the CFI names the chapter: its pages, nearest to the mark's percentage first
+                final int chapter = Integer.parseInt(spine.group(1)) / 2 - 1;
+                final int first = doc.pageOf(chapter, 0);
+                for (int p = first; p >= 0 && p < doc.pageCount() && text(p).chapter == chapter; p++) {
+                    pages.add(p);
+                }
+                final int near = LibreraFolder.pageOf((float) m.optDouble("p"), doc.pageCount());
+                pages.sort((a, b) -> Integer.compare(Math.abs(a - near), Math.abs(b - near)));
+            } else {
+                int page = LibreraFolder.pageOf((float) m.optDouble("p"), doc.pageCount());
+                final int found = doc.findBookmarkPage(page + 1, m.optString("pt"), null, 10);
+                if (found > 0) {
+                    page = found - 1;
+                }
+                for (int d = 0; d <= 3; d++) {
+                    for (int q : new int[]{page + d, page - d}) {
+                        if (q >= 0 && q < doc.pageCount() && !pages.contains(q)) {
+                            pages.add(q);
+                        }
+                    }
+                }
+            }
+            for (int q : pages) {
+                final PageText pt = text(q);
+                final StringBuilder here = new StringBuilder();
+                for (PageText.Word w : pt.words) {
+                    here.append(PageText.stripped(w.w));
+                }
+                // the words may go on to the next page of the chapter
+                if (q + 1 < doc.pageCount() && text(q + 1).chapter == pt.chapter) {
+                    for (PageText.Word w : text(q + 1).words) {
+                        here.append(PageText.stripped(w.w));
+                    }
+                }
+                final int at = here.indexOf(needle);
+                if (at >= 0 && at < pt.strippedLength) {
+                    m.put("chapter", pt.chapter);
+                    m.put("from", pt.chapterStart + at);
+                    m.put("to", pt.chapterStart + at + needle.length());
+                    return;
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        m.put("from", -1); // not found in this book's text: shown in the list, not on a page
     }
 
     /** A mark's lines on a page: kept rectangles in a PDF, its words found again in an EPUB. */
     List<Rectangle2D.Float> markRects(final JSONObject m, final int page, final boolean fetch) {
         if (!doc.reflowable) {
             return m.optInt("page") == page ? PageText.parse(m.optString("rects")) : new ArrayList<Rectangle2D.Float>();
+        }
+        if (!resolved(m)) {
+            return new ArrayList<Rectangle2D.Float>();
         }
         final PageText pt = fetch ? text(page) : cachedText(page);
         if (pt == null || pt.chapter != m.optInt("chapter")) {
@@ -568,10 +720,16 @@ public final class ReaderView extends JComponent {
         return w == null ? new ArrayList<Rectangle2D.Float>() : PageText.mergeLines(pt.range(w[0], w[1]));
     }
 
-    /** The page a mark is on in this layout. */
+    /** The page a mark is on in this layout, -1 when it cannot be found. */
     public int pageOf(final JSONObject m) {
         if (!doc.reflowable) {
             return m.optInt("page");
+        }
+        if (!resolved(m)) {
+            resolve(m);
+        }
+        if (!resolved(m)) {
+            return -1;
         }
         try {
             return doc.pageOf(m.optInt("chapter"), m.optInt("from"));
@@ -583,6 +741,7 @@ public final class ReaderView extends JComponent {
     public void showMark(final JSONObject m) {
         final int page = pageOf(m);
         if (page < 0) {
+            Ui.toast(this, S.t("mark_not_found"));
             return;
         }
         final List<Rectangle2D.Float> rects = markRects(m, page, true);
@@ -595,7 +754,7 @@ public final class ReaderView extends JComponent {
     }
 
     private JSONObject markAt(final int page, final Point p) {
-        for (JSONObject m : marks()) {
+        for (JSONObject m : marks) {
             for (Rectangle2D.Float r : markRects(m, page, true)) {
                 final Rectangle v = toView(page, r);
                 v.grow(2, 2);
@@ -607,10 +766,11 @@ public final class ReaderView extends JComponent {
         return null;
     }
 
-    /** Highlights the selection in a colour. */
+    /** Highlights the selection in a colour, as the phone makes a mark (DocumentController.createAnnotation). */
     public void highlight(final String color) {
         if (activeMark != null) {
             activeMark.put("color", color);
+            folder.put(LibreraFolder.ANNOTATIONS, activeMark);
             saveMarks();
             return;
         }
@@ -619,21 +779,33 @@ public final class ReaderView extends JComponent {
             return;
         }
         final JSONObject m = new JSONObject();
-        m.put("id", UUID.randomUUID().toString());
+        m.put("path", doc.file.getAbsolutePath());
+        m.put("t", System.currentTimeMillis());
+        m.put("type", 0);
         m.put("color", color);
         m.put("text", PageText.textOf(words));
-        m.put("time", System.currentTimeMillis());
+        final float percent = (selPage + 1f) / Math.max(1, doc.pageCount());
+        m.put("page", selPage);
+        m.put("p", percent);
         if (doc.reflowable) {
+            // As the phone's MuPDF engine makes a mark: the page text, no CFI - the phone asks only
+            // foliate-js about a CFI, and MuPDF, its usual engine, would never draw the mark. The
+            // page is where the phone starts looking (10 pages either way): in its own layout.
+            m.put("pt", doc.bookmarkText(selPage));
+            final int phonePages = folder.otherDevicesPages(doc.file);
+            if (phonePages > 0) {
+                m.put("page", LibreraFolder.pageOf(percent, phonePages));
+            }
             final PageText pt = text(selPage);
             m.put("chapter", pt.chapter);
             final int[] range = anchorRange(words);
             m.put("from", range[0]);
             m.put("to", range[1]);
         } else {
-            m.put("page", selPage);
             m.put("rects", PageText.write(PageText.mergeLines(words)));
         }
-        state.getJSONArray("marks").put(m);
+        folder.put(LibreraFolder.ANNOTATIONS, m);
+        marks.add(m);
         activeMark = m;
         selA = selB = selPage = -1;
         saveMarks();
@@ -654,13 +826,8 @@ public final class ReaderView extends JComponent {
     }
 
     public void deleteMark(final JSONObject m) {
-        final JSONArray a = state.getJSONArray("marks");
-        for (int i = 0; i < a.length(); i++) {
-            if (a.optJSONObject(i).optString("id").equals(m.optString("id"))) {
-                a.remove(i);
-                break;
-            }
-        }
+        folder.remove(LibreraFolder.ANNOTATIONS, m);
+        marks.remove(m);
         if (activeMark == m) {
             activeMark = null;
         }
@@ -669,7 +836,6 @@ public final class ReaderView extends JComponent {
     }
 
     private void saveMarks() {
-        Library.saveState(doc.file, state);
         listener.marksChanged();
         repaint();
     }
@@ -677,11 +843,8 @@ public final class ReaderView extends JComponent {
     // ---- bookmarks ----
 
     public boolean isBookmarked(final int page) {
-        final JSONArray a = state.optJSONArray("bookmarks");
-        for (int i = 0; a != null && i < a.length(); i++) {
-            final JSONObject b = a.optJSONObject(i);
-            final int p = doc.reflowable ? bookmarkPage(b) : b.optInt("page");
-            if (p == page) {
+        for (JSONObject b : bookmarks) {
+            if (bookmarkPage(b) == page) {
                 return true;
             }
         }
@@ -690,12 +853,22 @@ public final class ReaderView extends JComponent {
 
     final Map<String, Integer> bookmarkPages = new HashMap<String, Integer>();
 
-    int bookmarkPage(final JSONObject b) {
-        final String k = b.optString("id") + "@" + generation;
+    /** The page a bookmark is on now: the desktop's exact place, or the phone's percentage and page text. */
+    public int bookmarkPage(final JSONObject b) {
+        final String k = b.optLong("t") + "@" + generation;
         Integer p = bookmarkPages.get(k);
         if (p == null) {
             try {
-                p = doc.pageOf(b.optInt("chapter"), b.optInt("at"));
+                if (doc.reflowable && b.has("chapter") && b.has("at")) {
+                    p = doc.pageOf(b.optInt("chapter"), b.optInt("at"));
+                } else if (!doc.reflowable && b.has("page")) {
+                    p = b.optInt("page");
+                } else {
+                    // AppBookmark.getPage, then the page its text is on, as the phone looks for it
+                    final int page1 = Math.max(1, Math.round((float) b.optDouble("p") * doc.pageCount()));
+                    final int found = doc.findBookmarkPage(page1, b.optString("pt"), null, 10);
+                    p = Math.min(doc.pageCount() - 1, (found > 0 ? found : page1) - 1);
+                }
             } catch (Exception e) {
                 p = -1;
             }
@@ -704,26 +877,63 @@ public final class ReaderView extends JComponent {
         return p;
     }
 
+    public void goToBookmark(final JSONObject b) {
+        if (b.has("frac") && (doc.reflowable ? b.has("chapter") : b.has("page"))) {
+            goTo(b);
+        } else {
+            goToPage(bookmarkPage(b));
+        }
+    }
+
+    public void deleteBookmark(final JSONObject b) {
+        folder.remove(LibreraFolder.BOOKMARKS, b);
+        bookmarks.remove(b);
+        saveMarks();
+    }
+
     /** A bookmark at the place now, named by its first words; a second one on the page takes it away. */
     public void toggleBookmark() {
         final int page = currentPage();
-        final JSONArray a = state.getJSONArray("bookmarks");
-        for (int i = 0; i < a.length(); i++) {
-            final JSONObject b = a.optJSONObject(i);
-            if ((doc.reflowable ? bookmarkPage(b) : b.optInt("page")) == page) {
-                a.remove(i);
-                saveMarks();
+        for (JSONObject b : new ArrayList<JSONObject>(bookmarks)) {
+            if (bookmarkPage(b) == page) {
+                deleteBookmark(b);
                 return;
             }
         }
         final JSONObject b = position();
-        b.put("id", UUID.randomUUID().toString());
-        b.put("time", System.currentTimeMillis());
         final PageText pt = text(page);
         final String words = pt == null ? "" : PageText.textOf(pt.words);
-        b.put("label", words.length() > 70 ? words.substring(0, 70) + "…" : words);
-        a.put(b);
+        b.put("path", doc.file.getAbsolutePath());
+        b.put("text", words.length() > 70 ? words.substring(0, 70) + "…" : words);
+        b.put("pt", doc.bookmarkText(page));
+        b.put("p", (page + 1f) / Math.max(1, doc.pageCount()));
+        b.put("t", System.currentTimeMillis());
+        b.put("isF", false);
+        b.remove("percent");
+        folder.put(LibreraFolder.BOOKMARKS, b);
+        bookmarks.add(b);
         saveMarks();
+    }
+
+    // ---- where reading is, for the other devices ----
+
+    /** This device's progress record, in the phone's form; called when the place is saved. */
+    public void writeProgress() {
+        if (!isLaidOut()) {
+            return;
+        }
+        final int page = currentPage();
+        folder.writeProgress(doc.file, page, doc.pageCount(), doc.bookmarkText(page));
+    }
+
+    /** Opened at another device's newer place: its percentage, then its page text nearby. */
+    public void goToRemote(final JSONObject rec) {
+        int page = LibreraFolder.pageOf((float) rec.optDouble("p"), doc.pageCount());
+        final int found = doc.findBookmarkPage(page + 1, rec.optString("pt"), null, 10);
+        if (found > 0) {
+            page = found - 1;
+        }
+        goToPage(page);
     }
 
     // ---- selection ----
@@ -830,9 +1040,9 @@ public final class ReaderView extends JComponent {
             final String cfi = EpubPackage.of(doc.file).cfi(pt.chapter, stripped, occurrence);
             s.cfi = cfi == null ? "" : cfi;
             if (s.cfi.isEmpty()) {
-                // the phone's text location: the page's text and the occurrence on it
-                s.pt = PageText.textOf(pt.words);
-                final String pageStripped = PageText.stripped(s.pt);
+                // the phone's text location: the page's text as getBookmarkText gives it, and the occurrence on it
+                s.pt = doc.bookmarkText(page);
+                final String pageStripped = PageText.stripped(PageText.textOf(pt.words));
                 int occ = 0;
                 final int startOnPage = start - pt.chapterStart;
                 for (int i = pageStripped.indexOf(stripped); i >= 0 && i < startOnPage; i = pageStripped.indexOf(stripped, i + 1)) {

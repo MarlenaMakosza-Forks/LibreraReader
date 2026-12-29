@@ -6,26 +6,27 @@ plugins {
 version = "0.1.0-dev"
 
 // Shared with the Android app as they are: the ETAPI client, the queue, the sync with its
-// derived IDs (the de-duplication), the book key and the TLS trust.
-val sharedTrilium = listOf(
-    "TriliumBookId", "TriliumClient", "TriliumNotes", "TriliumRunner",
-    "TriliumStore", "TriliumSync", "TriliumTls",
-).map { "com/foobnix/trilium/$it.java" }
+// derived IDs (the de-duplication), the book key and the TLS trust; and the WebDAV sync of the
+// Librera folder with its client. Taken file by file: the desktop has its own small classes of
+// the same names where the app's need Android (WebDavLog, WebDavAccount, NextcloudLogin).
+val shared = listOf(
+    "trilium/TriliumBookId", "trilium/TriliumClient", "trilium/TriliumNotes", "trilium/TriliumRunner",
+    "trilium/TriliumStore", "trilium/TriliumSync", "trilium/TriliumTls",
+    "drive/webdav/WebDavSync", "drive/webdav/WebDavClient",
+).map { "com/foobnix/$it.java" }
+
+val sharedSrc by tasks.registering(Sync::class) {
+    from("../app/src/main/java") { include(shared) }
+    into(layout.buildDirectory.dir("shared-src"))
+}
+val sharedTests by tasks.registering(Sync::class) {
+    from("../app/src/test/java") { include("com/foobnix/trilium/Trilium*Test.java") }
+    into(layout.buildDirectory.dir("shared-test-src"))
+}
 
 sourceSets {
-    main {
-        java {
-            srcDir("../app/src/main/java")
-            include("com/foobnix/desktop/**", "com/foobnix/trilium/Desk*.java")
-            include(sharedTrilium)
-        }
-    }
-    test {
-        java {
-            srcDir("../app/src/test/java")
-            include("com/foobnix/desktop/**", "com/foobnix/trilium/Trilium*Test.java")
-        }
-    }
+    main { java { srcDir(sharedSrc) } }
+    test { java { srcDir(sharedTests) } }
 }
 
 val mupdf = layout.buildDirectory.dir("mupdf")
@@ -35,6 +36,8 @@ dependencies {
     implementation(libs.okhttp3)
     implementation(libs.jsoup)
     implementation(libs.orgjson)
+    // the XmlPullParser WebDavClient reads PROPFIND answers with, which Android has built in
+    implementation(libs.kxml2)
     implementation("com.formdev:flatlaf:3.6")
     testImplementation(libs.junit)
 }

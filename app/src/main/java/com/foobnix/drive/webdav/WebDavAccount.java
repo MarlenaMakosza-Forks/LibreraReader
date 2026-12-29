@@ -71,7 +71,7 @@ public class WebDavAccount {
             return;
         }
         prefs(c).edit().clear().apply();
-        WebDavSync.clearState(c);
+        WebDavSyncApp.clearState(c);
     }
 
     /** "cloud.example.com", with the port when it is not the scheme's own: "localhost:8089". */

@@ -7,26 +7,34 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The ETAPI token, in the desktop's Secret Service (KWallet's ksecretd on KDE) through libsecret's
- * secret-tool: the token goes in on standard input and comes back on standard output, never on a
- * command line another user could read. With no Secret Service the token is held for the session
- * only, and asked for again on the next start. It is never written to a file, a log or an export.
+ * The secrets - the ETAPI token, the WebDAV password - in the desktop's Secret Service (KWallet's
+ * ksecretd on KDE) through libsecret's secret-tool: a secret goes in on standard input and comes
+ * back on standard output, never on a command line another user could read. With no Secret
+ * Service it is held for the session only, and asked for again on the next start. It is never
+ * written to a file, a log or an export.
  */
 public final class DeskSecrets {
 
-    private static final String[] ATTRS = {"application", com.foobnix.desktop.Xdg.APP, "service", "trilium-etapi"};
+    public static final String TRILIUM = "trilium-etapi";
+    public static final String WEBDAV = "webdav";
 
-    private static volatile String cached;
+    private static final Map<String, String> cached = new ConcurrentHashMap<String, String>();
     private static volatile boolean sessionOnly;
     private static Boolean available;
 
     private DeskSecrets() {
     }
 
-    /** Whether a Secret Service answers; false means the token lives only for this session. */
+    private static String[] attrs(final String service) {
+        return new String[]{"application", com.foobnix.desktop.Xdg.APP, "service", service};
+    }
+
+    /** Whether a Secret Service answers; false means secrets live only for this session. */
     public static synchronized boolean available() {
         if (available == null) {
             if (System.getenv("LIBRERA_DESKTOP_NO_SECRETS") != null) {
@@ -45,40 +53,50 @@ public final class DeskSecrets {
         return sessionOnly || !available();
     }
 
-    /** The token, or "" when there is none. */
+    /** The ETAPI token, or "" when there is none. */
     public static String get() {
-        String t = cached;
+        return get(TRILIUM);
+    }
+
+    /** A service's secret, or "" when there is none. */
+    public static String get(final String service) {
+        String t = cached.get(service);
         if (t != null) {
             return t;
         }
         t = "";
         if (available()) {
-            final String[] r = run(null, "lookup", ATTRS);
+            final String[] r = run(null, "lookup", attrs(service));
             if (r != null && "0".equals(r[0])) {
                 t = r[1].trim();
             }
         }
         if (!t.isEmpty()) {
-            cached = t; // an empty answer is asked again: the wallet may open later
+            cached.put(service, t); // an empty answer is asked again: the wallet may open later
         }
         return t;
     }
 
     /** Keeps the token; false when it could be kept for this session only. */
     public static boolean set(final String token) {
-        final String t = token == null ? "" : token.trim();
-        cached = t;
+        return set(TRILIUM, "Librera Desktop Dev: TriliumNext ETAPI", token);
+    }
+
+    /** Keeps a secret ("" removes it); false when it could be kept for this session only. */
+    public static boolean set(final String service, final String label, final String value) {
+        final String t = value == null ? "" : value.trim();
+        cached.put(service, t);
         if (!available()) {
             sessionOnly = true;
             return false;
         }
         final String[] r;
         if (t.isEmpty()) {
-            r = run(null, "clear", ATTRS);
+            r = run(null, "clear", attrs(service));
         } else {
             final List<String> args = new ArrayList<String>();
-            args.add("--label=Librera Desktop Dev: TriliumNext ETAPI");
-            args.addAll(Arrays.asList(ATTRS));
+            args.add("--label=" + label);
+            args.addAll(Arrays.asList(attrs(service)));
             r = run(t, "store", args.toArray(new String[0]));
         }
         sessionOnly = r == null || !"0".equals(r[0]);

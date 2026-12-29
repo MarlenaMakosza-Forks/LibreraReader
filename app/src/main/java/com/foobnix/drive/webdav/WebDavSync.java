@@ -1,12 +1,5 @@
 package com.foobnix.drive.webdav;
 
-import android.content.Context;
-
-import com.foobnix.drive.GFile;
-import com.foobnix.model.AppProfile;
-import com.foobnix.model.TagData;
-
-import org.ebookdroid.common.settings.books.SharedBooks;
 import org.json.JSONObject;
 
 import java.io.File;
@@ -57,12 +50,17 @@ import javax.net.ssl.SSLException;
  * beside it as a "conflicted copy". Settings and progress files just take the newer one.
  *
  * The record lives in the app's private files, never in the synced folder.
+ *
+ * Plain Java: the Android app runs it through {@link WebDavSyncApp}, the desktop reader directly.
  */
 public class WebDavSync {
 
     public static final String TAG = "WebDavSync";
     public static final String REMOTE_FOLDER = "Librera";
-    private static final String STATE_FILE = "webdav-sync-state.json";
+    static final String STATE_FILE = "webdav-sync-state.json";
+    /** AppProfile.PROFILE_PREFIX and GFile.TEMP_SUFFIX: this class runs on the desktop too, without them. */
+    static final String PROFILE_PREFIX = "profile.";
+    static final String TEMP_SUFFIX = ".temp";
     private static final int DOWNLOAD_THREADS = 4;
     private static final int COMPARE_PART = 256 * 1024;
 
@@ -109,14 +107,6 @@ public class WebDavSync {
     }
 
     // ---- state file ----
-
-    private static File stateFile(Context c) {
-        return new File(c.getFilesDir(), STATE_FILE);
-    }
-
-    public static void clearState(Context c) {
-        stateFile(c).delete();
-    }
 
     static State loadState(File f, String account) {
         final State state = new State();
@@ -183,37 +173,6 @@ public class WebDavSync {
 
         /** Called once at the end when anything changed on this device. */
         void localChanged();
-    }
-
-    static final Hooks APP = new Hooks() {
-        @Override public void log(String text) {
-            GFile.debug(text);
-        }
-
-        @Override public void downloaded(File file) {
-            GFile.afterDownload(file);
-        }
-
-        @Override public void localChanged() {
-            GFile.isNeedUpdate = true;
-            SharedBooks.cache.clear();
-            TagData.restoreTags();
-        }
-    };
-
-    public static synchronized void syncAll(Context c) throws Exception {
-        final WebDavAccount account = WebDavAccount.get(c);
-        if (account == null) {
-            return;
-        }
-        // The record belongs to this account AND this local folder. The app's Librera folder can
-        // move (all-files access granted or taken away switches between /sdcard/Librera and the
-        // app's own copy); a record of the old folder would read every file missing from the new
-        // one as deleted here, and delete it on the server. A new folder starts with no record:
-        // a merge, nothing deleted.
-        final File localRoot = AppProfile.SYNC_FOLDER_ROOT;
-        sync(account.rootClient(), account.libreraClient(), account.isNextcloud,
-                stateFile(c), account.davRoot + "|" + account.user + "|" + localRoot.getAbsolutePath(), localRoot, APP);
     }
 
     /** @return true when the sync ran, false when it was skipped as nothing changed */
@@ -500,7 +459,7 @@ public class WebDavSync {
 
     /** The app's own settings, progress and marks, saved all the time: no copies of these. */
     private static boolean isAppFile(String path) {
-        return path.startsWith(AppProfile.PROFILE_PREFIX);
+        return path.startsWith(PROFILE_PREFIX);
     }
 
     /** The file for a path the server gave. Such paths are checked when parsed; this makes sure. */
@@ -604,7 +563,7 @@ public class WebDavSync {
                     if (folders.add(e.path)) {
                         todo.push(e.path);
                     }
-                } else if (!e.path.endsWith(GFile.TEMP_SUFFIX)) {
+                } else if (!e.path.endsWith(TEMP_SUFFIX)) {
                     files.put(e.path, e);
                 }
             }
@@ -620,7 +579,7 @@ public class WebDavSync {
             final String path = prefix.isEmpty() ? child.getName() : prefix + "/" + child.getName();
             if (child.isDirectory()) {
                 listLocal(child, path, files);
-            } else if (child.getName().endsWith(GFile.TEMP_SUFFIX)) {
+            } else if (child.getName().endsWith(TEMP_SUFFIX)) {
                 // Scratch file of an interrupted download
                 child.delete();
             } else {
@@ -631,7 +590,7 @@ public class WebDavSync {
 
     /** @return the SHA-256 of what was downloaded */
     private static String download(WebDavClient dav, String path, WebDavClient.Entry r, File file) throws IOException {
-        final File temp = new File(file.getPath() + GFile.TEMP_SUFFIX);
+        final File temp = new File(file.getPath() + TEMP_SUFFIX);
         try {
             final String hash = fetch(dav, path, temp);
             moveInto(temp, file, r.modified);
@@ -672,7 +631,7 @@ public class WebDavSync {
                                  Hooks hooks) throws IOException {
         final WebDavClient.Entry r = remote.get(path);
         final File l = local.get(path);
-        final File temp = new File(l.getPath() + GFile.TEMP_SUFFIX);
+        final File temp = new File(l.getPath() + TEMP_SUFFIX);
         try {
             final String remoteHash = fetch(dav, path, temp);
             if (remoteHash.equals(hash(l))) {

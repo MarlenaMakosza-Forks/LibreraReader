@@ -60,6 +60,8 @@ public final class Main {
         });
         // what waits from an earlier session goes out as soon as the reader is up
         DeskWorker.start();
+        // the Librera folder with the phone's, when a WebDAV account is set
+        com.foobnix.drive.webdav.DeskWebDav.start();
     }
 
     /** True when a running window took the files. */

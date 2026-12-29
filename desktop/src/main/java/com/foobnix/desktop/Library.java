@@ -111,6 +111,8 @@ public final class Library {
         for (String f : folders()) {
             scan(new File(f), out, 0);
         }
+        // the books the phone put in the synced Librera folder
+        scan(LibreraFolder.get().books(), out, 0);
         out.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         return out;
     }

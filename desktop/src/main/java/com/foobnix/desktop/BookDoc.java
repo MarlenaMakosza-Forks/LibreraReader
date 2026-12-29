@@ -242,6 +242,108 @@ public final class BookDoc implements AutoCloseable {
         return pt;
     }
 
+    static final int BOOKMARK_TEXT_SIZE = 128, BOOKMARK_NEEDLE_SIZE = 64, BOOKMARK_NEEDLE_MIN = 8;
+
+    /**
+     * The page's text as the phone keeps it beside a position, a bookmark or a mark ("pt"):
+     * libmupdf_librera's getBookmarkTextInternal - the dehyphenated text, white space collapsed,
+     * under 128 bytes of UTF-8, a word cut by the limit dropped. The same page gives the same pt
+     * on both, so each finds the other's places.
+     */
+    public String bookmarkText(final int page) {
+        try {
+            return call(() -> bookmarkText(pageText(page), BOOKMARK_TEXT_SIZE));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String pageText(final int page) {
+        final Page p = doc.loadPage(page);
+        try {
+            final StructuredText st = p.toStructuredText("dehyphenate");
+            final String s = st.asText();
+            st.destroy();
+            return s == null ? "" : s;
+        } finally {
+            p.destroy();
+        }
+    }
+
+    /** bookmark_text: white space runs collapsed, at most size-1 bytes, a word cut there dropped. */
+    static String bookmarkText(final String src, final int size) {
+        final StringBuilder out = new StringBuilder();
+        int bytes = 0, lastSpace = -1;
+        boolean space = false;
+        for (int i = 0; i < src.length(); ) {
+            final int c = src.codePointAt(i);
+            i += Character.charCount(c);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                space = out.length() > 0;
+                continue;
+            }
+            final int len = new String(Character.toChars(c)).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (bytes + (space ? 1 : 0) + len >= size) {
+                if (!space && lastSpace > 0) {
+                    out.setLength(lastSpace);
+                }
+                break;
+            }
+            if (space) {
+                lastSpace = out.length();
+                out.append(' ');
+                bytes++;
+                space = false;
+            }
+            out.appendCodePoint(c);
+            bytes += len;
+        }
+        return out.toString();
+    }
+
+    /**
+     * findBookmarkPageInternal: from the page a percentage points at (1-based), the nearest page
+     * within range whose text holds text1, else the nearest holding text2; -1 when neither.
+     */
+    public int findBookmarkPage(final int page1, final String text1, final String text2, final int range) {
+        final String n1 = needle(text1), n2 = needle(text2);
+        if (n1.isEmpty() && n2.isEmpty()) {
+            return -1;
+        }
+        try {
+            return call(() -> {
+                int found1 = -1, found2 = -1;
+                for (int i = 0; i <= 2 * range && found1 == -1 && (!n1.isEmpty() || found2 == -1); i++) {
+                    final int page = i % 2 == 1 ? page1 + (i + 1) / 2 : page1 - i / 2;
+                    if (page < 1 || page > pages) {
+                        continue;
+                    }
+                    final String hay = lower(bookmarkText(pageText(page - 1), Integer.MAX_VALUE));
+                    if (!n1.isEmpty() && hay.contains(n1)) {
+                        found1 = page;
+                    } else if (!n2.isEmpty() && found2 == -1 && hay.contains(n2)) {
+                        found2 = page;
+                    }
+                }
+                return found1 != -1 ? found1 : found2;
+            });
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    private static String needle(final String text) {
+        if (text == null) {
+            return "";
+        }
+        final String n = bookmarkText(text, BOOKMARK_NEEDLE_SIZE);
+        return n.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < BOOKMARK_NEEDLE_MIN ? "" : lower(n);
+    }
+
+    private static String lower(final String s) {
+        return s.toLowerCase(java.util.Locale.ROOT);
+    }
+
     /** The chapter's text without white space up to the end of this page (EPUB anchors). */
     public String chapterTextUpTo(final int page) throws Exception {
         return call(() -> {
