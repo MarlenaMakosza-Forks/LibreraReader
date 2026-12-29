@@ -1,0 +1,18 @@
+#!/bin/sh
+# Librera Desktop Dev: librera-desktop-dev [book]
+# Runs on the Java runtime beside it when there is one (install-dev.sh makes it), else the system's.
+APP_HOME=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+JAVA="$APP_HOME/runtime/bin/java"
+[ -x "$JAVA" ] || JAVA="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+
+# Swing draws through XWayland: it takes KDE's scale from Xft.dpi ("apply scaling themselves")
+SCALE=""
+if [ -z "$GDK_SCALE" ] && command -v xrdb >/dev/null 2>&1; then
+  DPI=$(xrdb -query 2>/dev/null | sed -n 's/^Xft.dpi:[[:space:]]*\([0-9]*\).*/\1/p')
+  if [ -n "$DPI" ] && [ "$DPI" -gt 110 ]; then
+    SCALE="-Dsun.java2d.uiScale=$(awk "BEGIN{printf \"%.2f\", $DPI/96}")"
+  fi
+fi
+
+exec "$JAVA" $SCALE -Djava.library.path="$APP_HOME/lib" --enable-native-access=ALL-UNNAMED \
+  -Dawt.useSystemAAFontSettings=on -cp "$APP_HOME/lib/*" com.foobnix.desktop.Main "$@"
