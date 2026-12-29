@@ -14,5 +14,10 @@ if [ -z "$GDK_SCALE" ] && command -v xrdb >/dev/null 2>&1; then
   fi
 fi
 
-exec "$JAVA" $SCALE -Djava.library.path="$APP_HOME/lib" --enable-native-access=ALL-UNNAMED \
+# The system's certificate authorities, as every other program trusts them (update-ca-trust keeps
+# this file, private CAs added as anchors included); the runtime beside us has only the JDK's own
+TRUST=""
+[ -r /etc/ssl/certs/java/cacerts ] && TRUST="-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts"
+
+exec "$JAVA" $SCALE $TRUST -Djava.library.path="$APP_HOME/lib" --enable-native-access=ALL-UNNAMED \
   -Dawt.useSystemAAFontSettings=on -cp "$APP_HOME/lib/*" com.foobnix.desktop.Main "$@"
