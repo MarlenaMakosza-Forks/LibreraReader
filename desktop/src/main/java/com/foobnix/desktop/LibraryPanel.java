@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Locale;
 
 import javax.swing.BorderFactory;
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -61,6 +60,11 @@ final class LibraryPanel extends JPanel {
 
         for (JList<JSONObject> l : List.of(recent, all)) {
             l.setCellRenderer(new BookRenderer());
+            // one measured row for all: the list does not measure a thousand
+            final JSONObject prototype = new JSONObject();
+            prototype.put("title", "Ag");
+            prototype.put("path", "/Ag");
+            l.setPrototypeCellValue(prototype);
             l.addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
@@ -150,13 +154,16 @@ final class LibraryPanel extends JPanel {
 
     void refresh() {
         final String f = filter.getText().trim().toLowerCase(Locale.ROOT);
-        recentModel.clear();
+        // each list filled in one step: element by element, every row of it was measured again on each add
+        final List<JSONObject> recentRows = new ArrayList<JSONObject>();
         for (JSONObject b : Library.recent()) {
             if (matches(b, f)) {
-                recentModel.addElement(b);
+                recentRows.add(b);
             }
         }
-        allModel.clear();
+        recentModel.clear();
+        recentModel.addAll(recentRows);
+        final List<JSONObject> allRows = new ArrayList<JSONObject>();
         final java.util.Map<String, JSONObject> known = new java.util.HashMap<String, JSONObject>();
         for (JSONObject b : Library.recent()) {
             known.put(b.optString("path"), b);
@@ -169,9 +176,11 @@ final class LibraryPanel extends JPanel {
                 b.put("title", file.getName());
             }
             if (matches(b, f)) {
-                allModel.addElement(b);
+                allRows.add(b);
             }
         }
+        allModel.clear();
+        allModel.addAll(allRows);
         folderModel.clear();
         for (String d : Library.folders()) {
             folderModel.addElement(d);
@@ -221,19 +230,34 @@ final class LibraryPanel extends JPanel {
         m.show(l, e.getX(), e.getY());
     }
 
-    private static final class BookRenderer extends DefaultListCellRenderer {
-        @Override public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean sel, boolean focus) {
-            final JSONObject b = (JSONObject) value;
+    /**
+     * Two plain lines - title, author and progress; the path - with no HTML: a folder of a thousand
+     * books laid out as HTML a cell at a time held the window for minutes.
+     */
+    private static final class BookRenderer extends JPanel implements javax.swing.ListCellRenderer<JSONObject> {
+        private final JLabel title = new JLabel();
+        private final JLabel path = new JLabel();
+
+        BookRenderer() {
+            super(new BorderLayout());
+            setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+            title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD));
+            path.setFont(path.getFont().deriveFont(path.getFont().getSize2D() * 0.85f));
+            add(title, BorderLayout.NORTH);
+            add(path, BorderLayout.SOUTH);
+        }
+
+        @Override public Component getListCellRendererComponent(JList<? extends JSONObject> list, JSONObject b, int index,
+                                                                boolean sel, boolean focus) {
             final String author = b.optString("author");
-            final String pct = b.has("percent") ? " · " + Math.round(b.optDouble("percent") * 100) + "%" : "";
+            final String pct = b.has("percent") ? "  ·  " + Math.round(b.optDouble("percent") * 100) + "%" : "";
+            title.setText(b.optString("title") + (author.isEmpty() ? "" : "  —  " + author) + pct);
             final boolean missing = !new File(b.optString("path")).isFile();
-            final String html = "<html><b>" + Ui.html(b.optString("title")) + "</b>"
-                    + (author.isEmpty() ? "" : " — " + Ui.html(author)) + Ui.html(pct)
-                    + "<br><font size='-1' color='gray'>" + Ui.html(b.optString("path"))
-                    + (missing ? " · " + Ui.html(S.t("missing")) : "") + "</font></html>";
-            final JLabel l = (JLabel) super.getListCellRendererComponent(list, html, index, sel, focus);
-            l.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-            return l;
+            path.setText(b.optString("path") + (missing ? "  ·  " + S.t("missing") : ""));
+            setBackground(sel ? list.getSelectionBackground() : list.getBackground());
+            title.setForeground(sel ? list.getSelectionForeground() : list.getForeground());
+            path.setForeground(sel ? list.getSelectionForeground() : java.awt.Color.GRAY);
+            return this;
         }
     }
 }

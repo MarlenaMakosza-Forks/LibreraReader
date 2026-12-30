@@ -131,6 +131,7 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
                 return c;
             }
         });
+        hitList.setPrototypeCellValue(S.t("page_n", 99999));
         for (JList<?> l : new JList<?>[]{toc, bookmarks, marks, hitList}) {
             l.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
             l.addMouseListener(new MouseAdapter() {
@@ -803,10 +804,12 @@ public final class MainWindow extends JFrame implements ReaderView.Listener {
                         return;
                     }
                     v.setHits(found);
-                    hitModel.clear();
+                    final List<String> rows = new ArrayList<String>();
                     for (BookDoc.Hit h : found) {
-                        hitModel.addElement(S.t("page_n", h.page + 1));
+                        rows.add(S.t("page_n", h.page + 1));
                     }
+                    hitModel.clear();
+                    hitModel.addAll(rows);
                     searchCount.setText(found.isEmpty() ? S.t("trilium_nothing_found") : "1 / " + found.size());
                     if (!found.isEmpty()) {
                         v.showHit(0);
