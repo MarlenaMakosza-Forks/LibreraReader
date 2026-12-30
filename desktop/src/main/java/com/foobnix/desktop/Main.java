@@ -120,7 +120,7 @@ public final class Main {
 
     /** Whether KDE's colours are dark: the window background of kdeglobals. */
     static boolean systemDark() {
-        final File f = new File(System.getProperty("user.home"), ".config/kdeglobals");
+        final File f = new File(Xdg.home(), ".config/kdeglobals");
         try {
             boolean inWindow = false;
             for (String line : Files.readAllLines(f.toPath(), StandardCharsets.UTF_8)) {

@@ -8,28 +8,47 @@
 # (~/.config/librera-desktop-dev, ~/.local/share/librera-desktop-dev) and survive a reinstall.
 set -euo pipefail
 
-DESKTOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP="${LIBRERA_DESKTOP_PREFIX:-$HOME/.local/lib/librera-desktop-dev}"
 BIN="$HOME/.local/bin"
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}"
 
-"$DESKTOP/../gradlew" -p "$DESKTOP" installDist --console=plain -q
-DIST="$DESKTOP/build/install/librera-desktop-dev"
+if [ -x "$HERE/app/bin/librera-desktop-dev" ]; then
+  # an unpacked package (package-dev.sh): everything is built already
+  DIST="$HERE/app"
+  RUNTIME="$HERE/app/runtime"
+  ICON="$HERE/icon.png"
+else
+  DESKTOP="$(cd "$HERE/.." && pwd)"
+  "$DESKTOP/../gradlew" -p "$DESKTOP" installDist --console=plain -q
+  DIST="$DESKTOP/build/install/librera-desktop-dev"
+  ICON="$DESKTOP/../librera-round-128.png"
 
-# A runtime of just the modules the program uses: running needs no JDK, SDK or IDE
-RUNTIME="$DESKTOP/build/runtime"
-if [ ! -x "$RUNTIME/bin/java" ]; then
-  MODULES=$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 --class-path "$DIST/lib/*" "$DIST"/lib/librera-desktop-*.jar)
-  jlink --add-modules "$MODULES,jdk.crypto.cryptoki,jdk.localedata,jdk.zipfs" --strip-debug --no-header-files --no-man-pages \
-    --output "$RUNTIME"
+  # A runtime of just the modules the program uses: running needs no JDK, SDK or IDE
+  RUNTIME="$DESKTOP/build/runtime"
+  if [ ! -x "$RUNTIME/bin/java" ]; then
+    MODULES=$(jdeps --print-module-deps --ignore-missing-deps --multi-release 21 --class-path "$DIST/lib/*" "$DIST"/lib/librera-desktop-*.jar)
+    jlink --add-modules "$MODULES,jdk.crypto.cryptoki,jdk.localedata,jdk.zipfs" --strip-debug --no-header-files --no-man-pages \
+      --output "$RUNTIME"
+  fi
+  [ -z "${LIBRERA_DESKTOP_BUILD_ONLY:-}" ] || exit 0
 fi
 
 mkdir -p "$APP" "$BIN" "$SHARE/applications" "$SHARE/icons/hicolor/128x128/apps"
 # rsync writes new files beside the old and renames them: a window still open keeps its own
-rsync -a --delete "$DIST"/ "$APP"/ --exclude runtime
-rsync -a --delete "$RUNTIME"/ "$APP/runtime"/
+if command -v rsync >/dev/null; then
+  rsync -a --delete "$DIST"/ "$APP"/ --exclude runtime
+  rsync -a --delete "$RUNTIME"/ "$APP/runtime"/
+else
+  # without rsync: the old program moved aside first, so a window still open keeps its files
+  [ -d "$APP" ] && mv "$APP" "$APP.old.$$"
+  mkdir -p "$APP"
+  cp -a "$DIST"/. "$APP"/
+  [ -d "$APP/runtime" ] || cp -a "$RUNTIME" "$APP/runtime"
+  rm -rf "$APP.old.$$"
+fi
 ln -sf "$APP/bin/librera-desktop-dev" "$BIN/librera-desktop-dev"
-cp "$DESKTOP/../librera-round-128.png" "$SHARE/icons/hicolor/128x128/apps/librera-desktop-dev.png"
+cp "$ICON" "$SHARE/icons/hicolor/128x128/apps/librera-desktop-dev.png"
 
 cat > "$SHARE/applications/librera-desktop-dev.desktop" <<EOF
 [Desktop Entry]

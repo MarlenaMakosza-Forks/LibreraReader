@@ -19,7 +19,7 @@ public final class Xdg {
             return new File(home, env.equals("XDG_CONFIG_HOME") ? "config" : env.equals("XDG_DATA_HOME") ? "data" : "run");
         }
         final String v = System.getenv(env);
-        final File dir = v != null && v.startsWith("/") ? new File(v, APP) : new File(System.getProperty("user.home"), fallback + "/" + APP);
+        final File dir = v != null && v.startsWith("/") ? new File(v, APP) : new File(home(), fallback + "/" + APP);
         return dir;
     }
 
@@ -41,6 +41,12 @@ public final class Xdg {
             return mk(new File(run, APP));
         }
         return mk(base("XDG_RUNTIME_DIR", ".cache"));
+    }
+
+    /** $HOME, as the XDG folders are defined from it; Java's user.home comes from the account database instead. */
+    public static String home() {
+        final String h = System.getenv("HOME");
+        return h != null && h.startsWith("/") ? h : System.getProperty("user.home");
     }
 
     private static File mk(final File f) {
